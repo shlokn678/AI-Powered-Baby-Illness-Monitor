@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Baby Image Classifier</title>
+    <style>
+        body {
+            font-family: Arial;
+            padding: 50px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        img { max-width: 100%; border-radius: 10px; margin: 20px 0; }
+        input, button { 
+            width: 100%; 
+            padding: 15px; 
+            margin: 10px 0; 
+            font-size: 16px; 
+            border-radius: 10px;
+        }
+        button { 
+            background: #667eea; 
+            color: white; 
+            border: none; 
+            cursor: pointer;
+        }
+        .result {
+            background: #f0f4ff;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Baby Image Classifier</h1>
+        
+        <form id="uploadForm" enctype="multipart/form-data">
+            <input type="file" id="imageInput" accept="image/*" required>
+            <img id="preview" style="display:none;">
+            <button type="submit">Analyze Image</button>
+        </form>
+        
+        <div id="result" style="display:none;" class="result">
+            <h2 id="label"></h2>
+            <p id="confidence"></p>
+            <div id="probs"></div>
+        </div>
+        <div id="error" style="display:none; color:red;"></div>
+    </div>
+
+    <script>
+        const form = document.getElementById('uploadForm');
+        const imageInput = document.getElementById('imageInput');
+        const preview = document.getElementById('preview');
+        const result = document.getElementById('result');
+        const error = document.getElementById('error');
+
+        imageInput.onchange = (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                preview.src = URL.createObjectURL(file);
+                preview.style.display = 'block';
+            }
+        };
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData();
+            formData.append('image', imageInput.files[0]);
+
+            try {
+                const response = await fetch('http://127.0.0.1:5000/predict', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.error) {
+                    error.textContent = 'Error: ' + data.error;
+                    error.style.display = 'block';
+                    result.style.display = 'none';
+                } else {
+                    document.getElementById('label').textContent = data.label.toUpperCase();
+                    document.getElementById('confidence').textContent = 'Confidence: ' + (data.confidence * 100).toFixed(1) + '%';
+                    
+                    let probsHtml = '<h3>All Probabilities:</h3>';
+                    for (let [label, prob] of Object.entries(data.all_probs)) {
+                        probsHtml += `<p><strong>${label}:</strong> ${(prob * 100).toFixed(1)}%</p>`;
+                    }
+                    document.getElementById('probs').innerHTML = probsHtml;
+                    
+                    result.style.display = 'block';
+                    error.style.display = 'none';
+                }
+            } catch (err) {
+                error.textContent = 'Network error: ' + err.message;
+                error.style.display = 'block';
+                result.style.display = 'none';
+                console.error('Fetch error:', err);
+            }
+        };
+    </script>
+</body>
+</html>
